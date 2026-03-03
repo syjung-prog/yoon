@@ -40,9 +40,8 @@ const TKIResult: React.FC<TKIResultProps> = ({ results, userData, onConsultStart
       const element = reportRef.current;
       await new Promise(resolve => setTimeout(resolve, 100));
       
-      const isMobile = window.innerWidth < 768;
       const canvas = await html2canvas(element, {
-        scale: isMobile ? 1 : 2,
+        scale: 3, // Increased scale for better quality
         useCORS: true,
         backgroundColor: '#ffffff',
         logging: false,
@@ -52,7 +51,7 @@ const TKIResult: React.FC<TKIResultProps> = ({ results, userData, onConsultStart
       const imgData = canvas.toDataURL('image/png');
       const link = document.createElement('a');
       link.href = imgData;
-      link.download = `${userData.name}_리더십진단결과.png`;
+      link.download = `${userData.name}_갈등관리 스타일 진단 결과.png`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -78,10 +77,8 @@ const TKIResult: React.FC<TKIResultProps> = ({ results, userData, onConsultStart
       clone.style.position = 'fixed';
       clone.style.top = '0';
       clone.style.left = '0';
-      // Force a fixed width (e.g., 800px) to ensure consistent layout for PDF
-      // or use the original width if it's sufficient. 
-      // For mobile, forcing a desktop-like width often yields better PDF results.
-      const pdfWidthPx = 800; 
+      // Increase width for higher resolution capture
+      const pdfWidthPx = 1000; 
       clone.style.width = `${pdfWidthPx}px`; 
       clone.style.height = 'auto';
       clone.style.zIndex = '-9999';
@@ -94,11 +91,11 @@ const TKIResult: React.FC<TKIResultProps> = ({ results, userData, onConsultStart
       await new Promise(resolve => setTimeout(resolve, 500));
 
       const canvas = await html2canvas(clone, {
-        scale: 2, // Standard scale for quality
+        scale: 3, // High resolution scale
         useCORS: true,
         backgroundColor: '#ffffff',
         logging: false,
-        width: pdfWidthPx, // Match the forced width
+        width: pdfWidthPx,
         windowWidth: pdfWidthPx,
         ignoreElements: (element) => {
             return element.tagName === 'BUTTON'; 
@@ -108,7 +105,8 @@ const TKIResult: React.FC<TKIResultProps> = ({ results, userData, onConsultStart
       // Remove clone
       document.body.removeChild(clone);
 
-      const imgData = canvas.toDataURL('image/jpeg', 0.9);
+      // Use JPEG with max quality to balance size and clarity
+      const imgData = canvas.toDataURL('image/jpeg', 1.0);
       const pdf = new jsPDF('p', 'mm', 'a4');
       const pdfPageWidth = pdf.internal.pageSize.getWidth();
       const pdfPageHeight = pdf.internal.pageSize.getHeight();
@@ -128,7 +126,7 @@ const TKIResult: React.FC<TKIResultProps> = ({ results, userData, onConsultStart
         heightLeft -= pdfPageHeight;
       }
       
-      const fileName = `${userData.name}_리더십진단결과.pdf`;
+      const fileName = `${userData.name}_갈등관리 스타일 진단 결과.pdf`;
       const blob = pdf.output('blob');
       const file = new File([blob], fileName, { type: 'application/pdf' });
 
