@@ -70,28 +70,63 @@ const TKIResult: React.FC<TKIResultProps> = ({ results, userData, onConsultStart
     setIsExporting(true);
 
     try {
-      const element = reportRef.current;
-      // Wait for fonts to load or layout to settle
-      await new Promise(resolve => setTimeout(resolve, 100));
+      // Create a clone of the element to capture full content without scrollbars
+      const originalElement = reportRef.current;
+      const clone = originalElement.cloneNode(true) as HTMLElement;
+      
+      // Style the clone to ensure full visibility
+      clone.style.position = 'fixed';
+      clone.style.top = '0';
+      clone.style.left = '0';
+      // Force a fixed width (e.g., 800px) to ensure consistent layout for PDF
+      // or use the original width if it's sufficient. 
+      // For mobile, forcing a desktop-like width often yields better PDF results.
+      const pdfWidthPx = 800; 
+      clone.style.width = `${pdfWidthPx}px`; 
+      clone.style.height = 'auto';
+      clone.style.zIndex = '-9999';
+      clone.style.overflow = 'visible';
+      
+      // Append to body to render
+      document.body.appendChild(clone);
 
-      const isMobile = window.innerWidth < 768;
+      // Wait for images/fonts in clone to settle
+      await new Promise(resolve => setTimeout(resolve, 500));
 
-      const canvas = await html2canvas(element, {
-        scale: isMobile ? 0.8 : 2, // Reduced scale for mobile stability
+      const canvas = await html2canvas(clone, {
+        scale: 2, // Standard scale for quality
         useCORS: true,
         backgroundColor: '#ffffff',
         logging: false,
+        width: pdfWidthPx, // Match the forced width
+        windowWidth: pdfWidthPx,
         ignoreElements: (element) => {
             return element.tagName === 'BUTTON'; 
         }
       });
 
-      const imgData = canvas.toDataURL('image/jpeg', 0.8); // Lower quality JPEG
-      const pdf = new jsPDF('p', 'mm', 'a4');
-      const pdfWidth = pdf.internal.pageSize.getWidth();
-      const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+      // Remove clone
+      document.body.removeChild(clone);
 
-      pdf.addImage(imgData, 'JPEG', 0, 0, pdfWidth, pdfHeight);
+      const imgData = canvas.toDataURL('image/jpeg', 0.9);
+      const pdf = new jsPDF('p', 'mm', 'a4');
+      const pdfPageWidth = pdf.internal.pageSize.getWidth();
+      const pdfPageHeight = pdf.internal.pageSize.getHeight();
+      const imgHeight = (canvas.height * pdfPageWidth) / canvas.width;
+
+      let heightLeft = imgHeight;
+      let position = 0;
+
+      // Multi-page support if content is very long
+      pdf.addImage(imgData, 'JPEG', 0, position, pdfPageWidth, imgHeight);
+      heightLeft -= pdfPageHeight;
+
+      while (heightLeft >= 0) {
+        position = heightLeft - imgHeight;
+        pdf.addPage();
+        pdf.addImage(imgData, 'JPEG', 0, position, pdfPageWidth, imgHeight);
+        heightLeft -= pdfPageHeight;
+      }
       
       const fileName = `${userData.name}_리더십진단결과.pdf`;
       const blob = pdf.output('blob');
@@ -105,14 +140,13 @@ const TKIResult: React.FC<TKIResultProps> = ({ results, userData, onConsultStart
             title: '리더십 진단 결과',
             text: '나의 리더십 진단 결과 리포트입니다.',
           });
-          return; // Share successful, exit
+          return; 
         } catch (shareError) {
           console.warn('Share failed, falling back to download', shareError);
-          // Continue to download fallback
         }
       }
 
-      // 2. Universal robust save method (Blob + Anchor)
+      // 2. Universal robust save method
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -120,7 +154,6 @@ const TKIResult: React.FC<TKIResultProps> = ({ results, userData, onConsultStart
       document.body.appendChild(a);
       a.click();
       
-      // Cleanup
       setTimeout(() => {
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
@@ -128,7 +161,7 @@ const TKIResult: React.FC<TKIResultProps> = ({ results, userData, onConsultStart
 
     } catch (err) {
       console.error('PDF Export Error:', err);
-      alert('PDF 저장 중 오류가 발생했습니다. 아래 [이미지로 저장하기]를 시도해보세요.');
+      alert('PDF 저장 중 오류가 발생했습니다. [이미지로 저장하기]를 이용해주세요.');
     } finally {
       setIsExporting(false);
     }

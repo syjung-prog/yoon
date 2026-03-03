@@ -29,6 +29,19 @@ const AIConsultation: React.FC<AIConsultationProps> = ({ results, userData }) =>
     const messageToSend = content || input;
     if (!messageToSend.trim() || isLoading) return;
 
+    // Check for API key before sending
+    if ((window as any).aistudio && (window as any).aistudio.hasSelectedApiKey) {
+      const hasKey = await (window as any).aistudio.hasSelectedApiKey();
+      if (!hasKey && (window as any).aistudio.openSelectKey) {
+        try {
+          await (window as any).aistudio.openSelectKey();
+        } catch (e) {
+          console.error("Key selection failed", e);
+          // Continue anyway, maybe env var works
+        }
+      }
+    }
+
     const userMsg: ChatMessage = { role: 'user', content: messageToSend };
     setMessages(prev => [...prev, userMsg]);
     setInput('');

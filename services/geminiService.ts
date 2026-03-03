@@ -11,16 +11,12 @@ export const getGeminiResponse = async (
 ) => {
   // Always initialize with the direct environment variable
   // Note: The API key is injected via vite.config.ts define
-  const rawApiKey = process.env.GEMINI_API_KEY;
+  // Priority: 
+  // 1. process.env.API_KEY (Standard for AI Studio)
+  // 2. process.env.GEMINI_API_KEY (Custom fallback)
+  const rawApiKey = process.env.API_KEY || process.env.GEMINI_API_KEY;
   const apiKey = rawApiKey ? rawApiKey.trim() : "";
   
-  console.log("Gemini Service Initialized");
-  console.log("API Key Status:", apiKey ? "Present" : "Missing");
-  if (apiKey) {
-    console.log("API Key Prefix:", apiKey.substring(0, 5) + "...");
-    console.log("API Key Length:", apiKey.length);
-  }
-
   if (!apiKey) {
     console.error("API Key is missing. Please check your environment configuration.");
     return "시스템 설정 오류: API 키가 확인되지 않습니다. 관리자에게 문의해주세요.";
